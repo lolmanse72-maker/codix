@@ -119,7 +119,7 @@ public sealed partial class Otliv
         Fill(new Rect(22,632,260,64),Ink);Text(35,638,240,52,$"{run.hp}   ЗДОРОВЬЕ       + {run.meds}",18,true);
         Fill(new Rect(width-330,632,308,64),Ink);
         Text(width-315,638,290,52,Gear.name+"    "+(reload>0?"…":$"{run.ammo[run.slot]} / {run.reserve[run.slot]}"),19,true);
-        Text(width/2-182,648,374,36,"J   ЖУРНАЛ      TAB   КАРТА      ESC   ПАУЗА",14);
+        if(Application.isMobilePlatform)TouchHud();else Text(width/2-182,648,374,36,"J   ЖУРНАЛ      TAB   КАРТА      ESC   ПАУЗА",14);
     }
     void Conversation(){
         float w=Mathf.Min(684,width*.55f);

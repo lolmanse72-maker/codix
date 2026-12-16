@@ -35,7 +35,9 @@ public sealed partial class Otliv : MonoBehaviour
 
     void Start(){
         if(DesktopGraphics.Restore()){enabled=false;return;}
-        story=JsonUtility.FromJson<Story>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath,"story.json")));
+        PortFiles.Prepare();
+        if(Application.isMobilePlatform){Application.targetFrameRate=30; Input.multiTouchEnabled=true;}
+        story=JsonUtility.FromJson<Story>(File.ReadAllText(Path.Combine(PortFiles.Root,"story.json")));
         body=new GameObject("Никита").AddComponent<CharacterController>();
         body.height=1.78f; body.radius=.32f; body.center=Vector3.up*.89f; body.stepOffset=.36f;
         eye=new GameObject("Main Camera").AddComponent<Camera>();
@@ -73,7 +75,7 @@ public sealed partial class Otliv : MonoBehaviour
         if(next!=ScreenId.Play) Shader.SetGlobalFloat("_PortLamp",0);
         bool play=next==ScreenId.Play;
         world.running=play || next==ScreenId.Talk;
-        Cursor.lockState=play?CursorLockMode.Locked:CursorLockMode.None;
+        Cursor.lockState=play && !Application.isMobilePlatform?CursorLockMode.Locked:CursorLockMode.None;
         Cursor.visible=!play;
         world.firstPerson=next!=ScreenId.Talk && next!=ScreenId.Prologue && next!=ScreenId.Title && next!=ScreenId.End;
         feedback=""; scroll=Vector2.zero;
@@ -129,8 +131,9 @@ public sealed partial class Otliv : MonoBehaviour
     }
     void Message(string text,float time=3){subtitle=text;subtitleLeft=time;}
     void Update(){
+        TouchInput();
         float dt=Mathf.Min(Time.deltaTime,.1f);
-        bool escape=Input.GetKeyDown(KeyCode.Escape);
+        bool escape=Down(KeyCode.Escape);
         if(settingsOpen){if(escape)settingsOpen=false;return;}
         if(screen==ScreenId.Prologue){
             var s=story.shots[shot];
@@ -140,7 +143,7 @@ public sealed partial class Otliv : MonoBehaviour
             eye.transform.LookAt(Vector3.Lerp(s.at_a,s.at_b,t));
             eye.fieldOfView=s.fov;
             if(t>=1){shot++;shotTime=0;}
-            if(escape || Input.GetKeyDown(KeyCode.Space) || shot>=story.shots.Length){
+            if(escape || Down(KeyCode.Space) || shot>=story.shots.Length){
                 View(); eye.fieldOfView=70; SetScreen(ScreenId.Play);
             }
             return;
@@ -148,14 +151,14 @@ public sealed partial class Otliv : MonoBehaviour
         if(screen==ScreenId.Talk)FrameSpeaker(dt);
         if(screen!=ScreenId.Play){
             if(escape && screen!=ScreenId.Title && screen!=ScreenId.Dead && screen!=ScreenId.End ||
-               screen==ScreenId.Map && Input.GetKeyDown(KeyCode.Tab) ||
-               screen==ScreenId.Journal && Input.GetKeyDown(KeyCode.J)) SetScreen(ScreenId.Play);
+               screen==ScreenId.Map && Down(KeyCode.Tab) ||
+               screen==ScreenId.Journal && Down(KeyCode.J)) SetScreen(ScreenId.Play);
             else PanelKeys();
             return;
         }
         if(escape){SetScreen(ScreenId.Pause);return;}
-        if(Input.GetKeyDown(KeyCode.J)){SetScreen(ScreenId.Journal);return;}
-        if(Input.GetKeyDown(KeyCode.Tab)){SetScreen(ScreenId.Map);return;}
+        if(Down(KeyCode.J)){SetScreen(ScreenId.Journal);return;}
+        if(Down(KeyCode.Tab)){SetScreen(ScreenId.Map);return;}
         if(run.chapter==0 && (hornTimer-=dt)<=0){
             offshore.Play(); hornTimer=UnityEngine.Random.Range(48f,86f);
         }
@@ -166,7 +169,7 @@ public sealed partial class Otliv : MonoBehaviour
             if(clip) voice.PlayOneShot(clip);
             Message(line.who+"   /   "+line.text,Mathf.Max(4,line.text.Length*.065f));
         }
-        if(Input.GetKeyDown(KeyCode.F)){flashlight=!flashlight;PlayClip("switch");}
+        if(Down(KeyCode.F)){flashlight=!flashlight;PlayClip("switch");}
         Shader.SetGlobalFloat("_PortLamp",flashlight?1:0);
         Walk(dt); Fight(dt);
         if(Feet.y< -12){Continue();return;}
@@ -177,7 +180,7 @@ public sealed partial class Otliv : MonoBehaviour
             if(run.safe){world.Refresh(); run.meds++; PlayClip("pump"); Save();}
         }
         FindInteraction();
-        if(Input.GetKeyDown(KeyCode.E) && near>=0) Use();
+        if(Down(KeyCode.E) && near>=0) Use();
     }
     void FrameSpeaker(float dt){
         var at=Level.targets[0];
@@ -196,10 +199,10 @@ public sealed partial class Otliv : MonoBehaviour
         eye.fieldOfView=Mathf.Lerp(eye.fieldOfView,fov,k);
     }
     void Walk(float dt){
-        body.transform.Rotate(0,Input.GetAxisRaw("Mouse X")*2.1f,0);
-        pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*2.1f,-85,85);
+        body.transform.Rotate(0,(Application.isMobilePlatform?drag.x:Input.GetAxisRaw("Mouse X")*2.1f),0);
+        pitch=Mathf.Clamp(pitch-(Application.isMobilePlatform?drag.y:Input.GetAxisRaw("Mouse Y")*2.1f),-85,85);
         bool crouch=Input.GetKey(KeyCode.LeftControl);
-        bool aim=Input.GetMouseButton(1);
+        bool aim=mobileAim || Input.GetMouseButton(1);
         float h=crouch?1.22f:1.78f;
         if(h<body.height || h>body.height && !Physics.Raycast(Feet+Vector3.up*1.2f,Vector3.up,.62f)){
             body.height=h; body.center=Vector3.up*(h/2);
@@ -207,8 +210,9 @@ public sealed partial class Otliv : MonoBehaviour
         float speed=(crouch?2.2f:aim?3:Input.GetKey(KeyCode.LeftShift)?7:4.55f)*Gear.speed;
         float x=(Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0);
         float z=(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0);
+        if(Application.isMobilePlatform){x=this.move.x;z=-this.move.y;}
         var move=body.transform.TransformDirection(new Vector3(x,0,z).normalized)*speed;
-        vertical=body.isGrounded?(Input.GetKeyDown(KeyCode.Space)?6:-2):vertical-18*dt;
+        vertical=body.isGrounded?(Down(KeyCode.Space)?6:-2):vertical-18*dt;
         body.Move((move+Vector3.up*vertical)*dt);
         if(body.isGrounded && move.sqrMagnitude>0 && (steps-=dt)<=0){PlayClip("step");steps=1.95f/speed;}
         eye.fieldOfView=Mathf.Lerp(eye.fieldOfView,aim?70-Gear.fov_drop:70,dt*14);
@@ -216,11 +220,11 @@ public sealed partial class Otliv : MonoBehaviour
     }
     void Fight(float dt){
         cooldown-=dt; invulnerable-=dt; world.recoil=Mathf.Max(0,world.recoil-dt*7);
-        if(Input.GetKeyDown(KeyCode.H) && run.hp<100 && run.meds>0){
+        if(Down(KeyCode.H) && run.hp<100 && run.meds>0){
             run.hp=Math.Min(100,run.hp+50);run.meds--;PlayClip("pickup");
         }
-        if(run.kit[1]>=0 && (Input.GetKeyDown(KeyCode.Alpha1)||Input.GetKeyDown(KeyCode.Alpha2)||Input.mouseScrollDelta.y!=0)){
-            run.slot=Input.GetKeyDown(KeyCode.Alpha1)?0:Input.GetKeyDown(KeyCode.Alpha2)?1:1-run.slot;
+        if(run.kit[1]>=0 && (Down(KeyCode.Alpha1)||Down(KeyCode.Alpha2)||pressed==8||Input.mouseScrollDelta.y!=0)){
+            run.slot=Down(KeyCode.Alpha1)?0:Down(KeyCode.Alpha2)?1:1-run.slot;
             reload=0;burst=0;PlayClip("switch");
         }
         int s=run.slot;
@@ -229,12 +233,12 @@ public sealed partial class Otliv : MonoBehaviour
             if(reload<=0){int n=Math.Min(Gear.mag-run.ammo[s],run.reserve[s]);run.ammo[s]+=n;run.reserve[s]-=n;}
             return;
         }
-        if(Input.GetKeyDown(KeyCode.R) && run.reserve[s]>0 && run.ammo[s]<Gear.mag){
+        if(Down(KeyCode.R) && run.reserve[s]>0 && run.ammo[s]<Gear.mag){
             reload=Gear.reload; burst=0;PlayClip("reload");return;
         }
         if(cooldown>0 || run.ammo[s]<=0)return;
-        if(Input.GetMouseButtonDown(0)) burst=Gear.mode=="burst"?3:1;
-        if(burst<=0 && !(Gear.mode=="auto" && Input.GetMouseButton(0)))return;
+        if(Application.isMobilePlatform?pressFire:Input.GetMouseButtonDown(0)) burst=Gear.mode=="burst"?3:1;
+        if(burst<=0 && !(Gear.mode=="auto" && (Application.isMobilePlatform?mobileFire:Input.GetMouseButton(0))))return;
         burst=Math.Max(0,burst-1);
         run.ammo[s]--; cooldown=Gear.delay; world.recoil=1; PlayClip("fire");
         for(int i=0;i<world.actors.Length;i++)

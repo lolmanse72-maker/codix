@@ -21,7 +21,7 @@ public static class HarbourLight
         camera.renderingPath=RenderingPath.Forward;
         camera.allowMSAA=true;
         camera.allowDynamicResolution=false;
-        Apply(PlayerPrefs.GetInt("HarbourVisuals",1));
+        Apply(PlayerPrefs.GetInt("HarbourVisuals",Application.isMobilePlatform?0:1));
     }
     public static void Weather(int chapter){
         bool grey=chapter==1;

@@ -62,7 +62,7 @@ public sealed class PortWorld : MonoBehaviour
         foreach(int i in level.gates) boxes[i].enabled=!state.opened;
         foreach(int i in level.ferry) boxes[i].enabled=state.branch!=0;
     }
-    static string PathFor(string file) => Path.Combine(Application.streamingAssetsPath,file);
+    static string PathFor(string file) => Path.Combine(PortFiles.Root,file);
 
     static Vector3[] Vectors(BinaryReader r) {
         var a=new Vector3[r.ReadInt32()/12];
