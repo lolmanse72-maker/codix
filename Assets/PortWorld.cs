@@ -55,6 +55,9 @@ public sealed class PortWorld : MonoBehaviour
     readonly HarbourActor.Motion[] motions=new HarbourActor.Motion[3];
     public bool running;
     public void Strike(int index){cast[index].Strike();}
+#if UNITY_STANDALONE_WIN
+    public void Fall(int index,float height,Vector3 dir){if(cast.TryGetValue(index,out var actor))actor.Fall(height,dir);}
+#endif
     public float recoil;
     float routeOpen,lowerOpen;
     readonly List<BoxCollider> boxes=new List<BoxCollider>();
@@ -122,6 +125,9 @@ public sealed class PortWorld : MonoBehaviour
         actors=(Vector3[])level.enemies.Clone();
         var shader=Resources.Load<Shader>("Harbour");
         foreach(var s in level.objects){
+#if UNITY_STANDALONE_WIN
+            if(s.motion==1)continue;
+#endif
             var c=s.color;
             var d=s.detail;
             var mat=new Material(d.water?Resources.Load<Shader>("Tide"):shader);

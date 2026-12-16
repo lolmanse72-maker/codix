@@ -51,6 +51,7 @@ public static class OtlivBuild
     public static void Windows(){
         if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone,BuildTarget.StandaloneWindows64))
             throw new Exception("Install Windows Build Support in Unity Hub.");
+        PlayerSettings.bundleVersion="0.7.1";
         Directory.CreateDirectory("Builds/Windows");
         var report=BuildPipeline.BuildPlayer(new[]{"Assets/Otliv.unity"},"Builds/Windows/Otliv.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Windows build failed");

@@ -17,7 +17,7 @@ using UnityEngine;
         public string title,subs,subs_b;
     }
     [Serializable] public class Gear {
-        public string name,id,mode;
+        public string name,id,mode,style;
         public int mag,hit,stock,slot,pellets;
         public float delay,reload,range,fov_drop,speed,noise,spread;
     }

@@ -108,7 +108,11 @@ public sealed partial class Otliv
         float y=point.z>0?1-point.y:.5f;
         Text(Mathf.Clamp(x*width,30,width-95),Mathf.Clamp(y*720,118,515),90,28,
             "◆ "+Mathf.RoundToInt(Vector3.Distance(Feet,Target))+" м",17,true);
+#if UNITY_STANDALONE_WIN
+        deck.Draw(scale,width);
+#else
         Fill(new Rect(width/2-2,358,4,4),Color.white);
+#endif
         if(near>=0 && !string.IsNullOrEmpty(prompt)){
             Fill(new Rect(width/2-230,402,460,54),Ink);Text(width/2-220,404,440,50,prompt,17,true);
         }

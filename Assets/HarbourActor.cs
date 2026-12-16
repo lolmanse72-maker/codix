@@ -60,7 +60,57 @@ public sealed class HarbourActor
         return a;
     }
     public void Strike(){attack=.68f;}
+#if UNITY_STANDALONE_WIN
+    float elapsed=-1;
+    int zone;
+    float side;
+    Quaternion facing;
+    readonly Vector3[] frozenP=new Vector3[21];
+    readonly Quaternion[] frozenQ=new Quaternion[21];
+    public void Fall(float height,Vector3 dir){
+        if(witness || elapsed>=0)return;
+        elapsed=0;
+        zone=height>1.39f?2:height<.72f?0:1;
+        side=Vector3.Dot(root.right,dir)<0?-1:1;
+        facing=root.rotation;
+        for(int i=0;i<21;i++){
+            frozenP[i]=bones[i].localPosition;
+            frozenQ[i]=bones[i].localRotation;
+        }
+    }
+    void Collapse(Vector3 at,float dt){
+        if(elapsed>=1.6f)return;
+        elapsed+=dt;
+        float t=Mathf.Clamp01(elapsed/(zone==0?1.23f:zone==1?1.07f:.86f));
+        float hit=Mathf.Sin(Mathf.Clamp01(t*3)*Mathf.PI);
+        float settle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(zone==0?.28f:.04f,.88f,t));
+        float knees=zone==0?Mathf.SmoothStep(0,1,t*2.7f)*(1-settle*.78f):.15f*settle;
+        float bounce=.036f*Mathf.Sin(Mathf.InverseLerp(.88f,1,t)*Mathf.PI);
+        float angle=zone==2?-89:zone==1?17:88;
+        root.rotation=facing*Quaternion.Euler(angle*settle,side*12*settle,zone==1?-side*87*settle:side*6*hit);
+        root.position=at+Vector3.up*(.205f*settle+bounce-.28f*knees*(1-settle));
+        for(int i=0;i<21;i++){
+            var pivot=Vector3.up*.85f;
+            var rot=Quaternion.identity;
+            if(i>=15){
+                pivot=new Vector3(i<18?-.11f:.11f,.82f,0);
+                rot=Quaternion.Euler(i==15||i==18?-68*knees:32*knees,0,(i<18?-1:1)*8*settle);
+            }else if(i>=7){
+                int sign=i<11?-1:1;
+                pivot=new Vector3(sign*.17f,1.38f,0);
+                rot=Quaternion.Euler(23*hit+11*settle,0,sign*(19*hit+12*settle));
+            }else if(i>=4){
+                pivot=Vector3.up*1.41f;
+                rot=Quaternion.Euler((zone==2?-36:15)*hit,side*26*settle,side*12*settle);
+            }else if(i>0)rot=Quaternion.Euler(18*hit*(zone==2?-1:1)+16*knees,0,0);
+            bones[i].SetLocalPositionAndRotation(pivot+rot*(frozenP[i]-pivot),rot*frozenQ[i]);
+        }
+    }
+#endif
     public void Tick(Vector3 at,Vector3 observer,bool gone,float dt){
+#if UNITY_STANDALONE_WIN
+        if(gone && elapsed>=0){Collapse(at,dt);return;}
+#endif
         if(gone){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);return;}
         var delta=at-root.position; delta.y=0;
         float distance=(observer-at).magnitude;

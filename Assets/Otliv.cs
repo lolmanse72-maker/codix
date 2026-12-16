@@ -52,10 +52,19 @@ public sealed partial class Otliv : MonoBehaviour
         ambient=gameObject.AddComponent<AudioSource>();
         effects=gameObject.AddComponent<AudioSource>();
         voice=gameObject.AddComponent<AudioSource>();
+#if UNITY_STANDALONE_WIN
+        deck=gameObject.AddComponent<DeckView>();deck.Setup(eye);
+        ambient.clip=Clip("quay");
+#else
         ambient.clip=Resources.Load<AudioClip>("ambience");
+#endif
         offshore=new GameObject("Внешний рейд").AddComponent<AudioSource>();
         offshore.transform.position=new Vector3(-24,3,-83);
+#if UNITY_STANDALONE_WIN
+        offshore.clip=Clip("Breakwater");
+#else
         offshore.clip=Resources.Load<AudioClip>("Breakwater");
+#endif
         offshore.spatialBlend=.86f; offshore.minDistance=18; offshore.maxDistance=130;
         offshore.dopplerLevel=0; offshore.volume=.32f;
         ambient.loop=true; ambient.volume=.3f; ambient.Play();
@@ -72,6 +81,10 @@ public sealed partial class Otliv : MonoBehaviour
     void SetScreen(ScreenId next){
         if(screen==ScreenId.Talk && next!=ScreenId.Talk){View(); eye.fieldOfView=70;}
         screen=next;
+#if UNITY_STANDALONE_WIN
+        deck.visible=next==ScreenId.Play;
+        if(!deck.visible)foreach(var st in streaks)if(st.line)st.line.enabled=false;
+#endif
         if(next!=ScreenId.Play) Shader.SetGlobalFloat("_PortLamp",0);
         bool play=next==ScreenId.Play;
         world.running=play || next==ScreenId.Talk;
@@ -126,12 +139,19 @@ public sealed partial class Otliv : MonoBehaviour
         eye.transform.SetPositionAndRotation(Feet+Vector3.up*(body.height-.21f),body.transform.rotation*Quaternion.Euler(pitch,0,0));
     }
     void PlayClip(string id){
+#if UNITY_STANDALONE_WIN
+        Cue(id);
+#else
         var sound=Resources.Load<AudioClip>(id);
         if(sound) effects.PlayOneShot(sound,.65f);
+#endif
     }
     void Message(string text,float time=3){subtitle=text;subtitleLeft=time;}
     void Update(){
         TouchInput();
+#if UNITY_STANDALONE_WIN
+        for(int j=0;j<streaks.Length;j++)DrawStreak(j,Time.deltaTime);
+#endif
         float dt=Mathf.Min(Time.deltaTime,.1f);
         bool escape=Down(KeyCode.Escape);
         if(settingsOpen){if(escape)settingsOpen=false;return;}
@@ -165,7 +185,11 @@ public sealed partial class Otliv : MonoBehaviour
         subtitleLeft-=dt;
         if(subtitleLeft<=0 && radio.Count>0){
             var line=radio.Dequeue();
+#if UNITY_STANDALONE_WIN
+            var clip=Clip(line.clip);
+#else
             var clip=Resources.Load<AudioClip>(line.clip);
+#endif
             if(clip) voice.PlayOneShot(clip);
             Message(line.who+"   /   "+line.text,Mathf.Max(4,line.text.Length*.065f));
         }
@@ -215,7 +239,12 @@ public sealed partial class Otliv : MonoBehaviour
         vertical=body.isGrounded?(Down(KeyCode.Space)?6:-2):vertical-18*dt;
         body.Move((move+Vector3.up*vertical)*dt);
         if(body.isGrounded && move.sqrMagnitude>0 && (steps-=dt)<=0){PlayClip("step");steps=1.95f/speed;}
+#if UNITY_STANDALONE_WIN
+        deck.Pose(Gear.style,aim,move.magnitude/7f,Mathf.Clamp01(reload/Gear.reload),dt);
+        eye.fieldOfView=Mathf.Lerp(70,deck.Optic==2?26:70-Gear.fov_drop,deck.Ads);
+#else
         eye.fieldOfView=Mathf.Lerp(eye.fieldOfView,aim?70-Gear.fov_drop:70,dt*14);
+#endif
         View();
     }
     void Fight(float dt){
@@ -243,9 +272,16 @@ public sealed partial class Otliv : MonoBehaviour
         run.ammo[s]--; cooldown=Gear.delay; world.recoil=1; PlayClip("fire");
         for(int i=0;i<world.actors.Length;i++)
             if(Vector3.Distance(Feet,world.actors[i])<Gear.noise) alert[i]=7;
+#if UNITY_STANDALONE_WIN
+        deck.Pulse();
+#endif
         for(int j=0;j<Gear.pellets;j++){
             Vector3 origin=eye.transform.position;
+#if UNITY_STANDALONE_WIN
+            Vector3 dir=(eye.transform.forward+UnityEngine.Random.insideUnitSphere*Gear.spread*Mathf.Lerp(1,.26f,deck.Ads)).normalized;
+#else
             Vector3 dir=(eye.transform.forward+UnityEngine.Random.insideUnitSphere*Gear.spread).normalized;
+#endif
             float range=Physics.Raycast(origin,dir,out var hit,Gear.range)?hit.distance:Gear.range;
             int victim=-1;
             for(int i=0;i<world.actors.Length;i++){
@@ -257,10 +293,23 @@ public sealed partial class Otliv : MonoBehaviour
                     range=along;victim=i;
                 }
             }
+#if UNITY_STANDALONE_WIN
+            Vector3 end=origin+dir*range;
+            if(j<2)Streak(end);
+            if(victim>=0){
+                if(j==0)Sound("hit"+(take%4),.67f,end);
+                if((health[victim]-=Gear.hit)<=0){
+                    run.cleared[victim]=true;
+                    world.Fall(victim,end.y-world.actors[victim].y,dir);
+                    StartCoroutine(FallSound(world,world.actors[victim]));
+                }
+            }else if(j==0 && hit.collider)Sound("stone"+(take%4),.42f,end);
+#else
             if(victim>=0){
                 PlayClip("body");
                 if((health[victim]-=Gear.hit)<=0) run.cleared[victim]=true;
             }
+#endif
         }
     }
     void Reinforce(){
