@@ -1,0 +1,14 @@
+Library/
+Temp/
+Logs/
+UserSettings/
+Builds/
+obj/
+*.csproj
+*.sln
+
+__pycache__/
+*.pyc
+*.ulf
+.env
+*.keystore

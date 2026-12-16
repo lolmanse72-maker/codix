@@ -1,0 +1,1 @@
+The opening story, in-engine camera animation, human silhouettes, harbour worker's service launch geometry, gangway, rope, slip shader and labels were authored for Отлив 0.6. Existing CC0 Poly Haven surface textures are reused on the boat; their original sources are listed in the PBR credits. No outside footage, logos or voice clips are included.

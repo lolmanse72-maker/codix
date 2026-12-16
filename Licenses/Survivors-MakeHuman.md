@@ -1,0 +1,3 @@
+# «Отлив»: персонажи кампании
+
+Мара, Денис и Илья используют адаптации человеческих моделей MakeHuman System Assets ([официальные ресурсы](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Исходные геометрия, риг, карты глаз и гардероб перечислены в `assets/infected/LICENSES.md`. Текстура здоровой кожи основана на Young Caucasian Male из того же набора: `assets/armory/HANDS-LICENSES.md`. Цветовые производные гардероба, позы, встроенная табличка и анимация взгляда созданы для «Отлива». Файлы оригинальных заражённых не изменены.
