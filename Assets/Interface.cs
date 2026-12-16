@@ -74,10 +74,11 @@ public sealed partial class Otliv
             regular=Resources.Load<Font>("Text");bold=Resources.Load<Font>("Bold");title=Resources.Load<Font>("Title");
             label=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.MiddleLeft};
         }
-        float scale=Mathf.Min(Screen.height/720f,Screen.width/1100f);
-        width=Screen.width/scale;
+        Rect area=InterfaceArea;
+        float scale=InterfaceScale(area);
+        width=area.width/scale;
         var previous=GUI.matrix;
-        GUI.matrix=Matrix4x4.TRS(new Vector3(0,(Screen.height-720*scale)/2,0),Quaternion.identity,Vector3.one*scale);
+        GUI.matrix=Matrix4x4.TRS(new Vector3(area.xMin,Screen.height-area.yMax+(area.height-720*scale)/2,0),Quaternion.identity,Vector3.one*scale);
         if(settingsOpen){Settings();GUI.matrix=previous;return;}
         if(screen==ScreenId.Title){
             if(Button(width-284,36,240,"НАСТРОЙКИ"))OpenSettings();
@@ -95,8 +96,9 @@ public sealed partial class Otliv
             Fill(new Rect(0,0,width,65),Ink);Fill(new Rect(0,595,width,125),Ink);
             Text(50,12,width-100,40,s.title,18,true);
             Text(50,600,width-100,74,shotTime>s.duration*.5f && !string.IsNullOrEmpty(s.subs_b)?s.subs_b:s.subs,21);
-            Text(width-285,680,275,25,"ПРОБЕЛ   /   ПРОПУСТИТЬ",14,true);
-        }else if(screen==ScreenId.Play) Hud(scale);
+            if(Mobile){if(Button(width-222,668,198,"ПРОПУСТИТЬ"))SkipPrologue();}
+            else Text(width-285,680,275,25,"ПРОБЕЛ   /   ПРОПУСТИТЬ",14,true);
+        }else if(screen==ScreenId.Play){Hud(scale);if(Mobile)DrawMobileControls();}
         else Panels();
         GUI.matrix=previous;
     }
@@ -119,7 +121,7 @@ public sealed partial class Otliv
         Fill(new Rect(22,632,260,64),Ink);Text(35,638,240,52,$"{run.hp}   ЗДОРОВЬЕ       + {run.meds}",18,true);
         Fill(new Rect(width-330,632,308,64),Ink);
         Text(width-315,638,290,52,Gear.name+"    "+(reload>0?"…":$"{run.ammo[run.slot]} / {run.reserve[run.slot]}"),19,true);
-        Text(width/2-182,648,374,36,"J   ЖУРНАЛ      TAB   КАРТА      ESC   ПАУЗА",14);
+        if(!Mobile)Text(width/2-182,648,374,36,"J   ЖУРНАЛ      TAB   КАРТА      ESC   ПАУЗА",14);
     }
     void Conversation(){
         float w=Mathf.Min(684,width*.55f);
@@ -186,7 +188,7 @@ public sealed partial class Otliv
         case ScreenId.Pause:
             if(Button(42,470,440,"НАСТРОЙКИ"))OpenSettings();
             Text(42,68,840,65,"ПАУЗА",46);
-            Text(42,145,840,170,"WASD    Движение      Shift    Бег      Ctrl    Присесть      Пробел    Прыжок\nE    Взаимодействие      H    Аптечка      1 / 2    Смена слота\nЛКМ    Действие      ПКМ    Прицел      R    Перезарядка\nJ    Журнал      Tab    Карта      Esc    Назад",20);
+            Text(42,145,840,170,Mobile?"Слева: движение. Справа: обзор свайпом. Действия, карта и журнал доступны на экране.":"WASD    Движение      Shift    Бег      Ctrl    Присесть      Пробел    Прыжок\nE    Взаимодействие      H    Аптечка      1 / 2    Смена слота\nЛКМ    Действие      ПКМ    Прицел      R    Перезарядка\nJ    Журнал      Tab    Карта      Esc    Назад",20);
             if(Button(42,340,440,"СОХРАНИТЬ И ВЫЙТИ В МЕНЮ")){Save();Title();}
             if(Button(42,405,440,"ЗАКРЫТЬ ИГРУ")) Application.Quit();
             break;

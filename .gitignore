@@ -12,3 +12,5 @@ __pycache__/
 *.ulf
 .env
 *.keystore
+/Assets/StreamingAssets/android-mats/
+/Assets/StreamingAssets/android-mats.meta

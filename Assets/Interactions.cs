@@ -9,7 +9,7 @@ public sealed partial class Otliv
         void Check(int id, Vector3 point, string caption){
             var d=Vector3.Distance(Feet,point);
             if(d>=best)return;
-            near=id;best=d;prompt="E   /   "+caption;
+            near=id;best=d;prompt=Mobile?caption:"E   /   "+caption;
         }
         if(run.step==0) Check(0,Level.targets[0],Chapter.person);
         if(!run.opened && run.step<2) Check(1,Level.targets[1],"Открыть проход");

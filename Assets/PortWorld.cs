@@ -62,7 +62,7 @@ public sealed class PortWorld : MonoBehaviour
         foreach(int i in level.gates) boxes[i].enabled=!state.opened;
         foreach(int i in level.ferry) boxes[i].enabled=state.branch!=0;
     }
-    static string PathFor(string file) => Path.Combine(Application.streamingAssetsPath,file);
+    static bool Mobile=>Application.platform==RuntimePlatform.Android;
 
     static Vector3[] Vectors(BinaryReader r) {
         var a=new Vector3[r.ReadInt32()/12];
@@ -72,7 +72,7 @@ public sealed class PortWorld : MonoBehaviour
     Mesh ReadMesh(int id,bool high=false) {
         int key=high?~id:id;
         if(meshes.TryGetValue(key,out var existing)) return existing;
-        using(var r=new BinaryReader(File.OpenRead(PathFor((high?"h":"m")+id+".bin")))){
+        using(var r=new BinaryReader(OtlivStreaming.Open((high?"h":"m")+id+".bin"))){
             var verts=Vectors(r);
             var normals=Vectors(r);
             var uv=new Vector2[r.ReadInt32()/8];
@@ -87,9 +87,9 @@ public sealed class PortWorld : MonoBehaviour
             if(normals.Length==verts.Length) m.normals=normals;
             else m.RecalculateNormals();
             m.RecalculateBounds();
-            string path=PathFor($"v{id}.bin");
-            if(!high && File.Exists(path)){
-                var bytes=File.ReadAllBytes(path);
+            string path=$"v{id}.bin";
+            if(!high && OtlivStreaming.Has(path)){
+                var bytes=OtlivStreaming.Bytes(path);
                 var colors=new Color32[verts.Length];
                 for(int i=0;i<verts.Length;i++)colors[i]=new Color32(bytes[i*4],bytes[i*4+1],bytes[i*4+2],bytes[i*4+3]);
                 m.colors32=colors;
@@ -109,16 +109,18 @@ public sealed class PortWorld : MonoBehaviour
                 return tex;
             }
             tex=new Texture2D(2,2,TextureFormat.RGBA32,true,linear);
-            if(!tex.LoadImage(File.ReadAllBytes(PathFor(path)),true))throw new InvalidDataException(path);
+            string mobilePath="android-mats/"+path;
+            string source=Mobile&&OtlivStreaming.Has(mobilePath)?mobilePath:path;
+            if(!tex.LoadImage(OtlivStreaming.Bytes(source),true))throw new InvalidDataException(source);
             tex.filterMode=FilterMode.Trilinear;
-            tex.anisoLevel=12;
+            tex.anisoLevel=Mobile?2:12;
             tex.mipMapBias=-.32f;
             textures.Add(path,tex);
         }
         return tex;
     }
     public void Load(int chapter,PortWorld previous=null) {
-        level=JsonUtility.FromJson<Level>(File.ReadAllText(PathFor($"level{chapter}.json")));
+        level=JsonUtility.FromJson<Level>(OtlivStreaming.Text($"level{chapter}.json"));
         actors=(Vector3[])level.enemies.Clone();
         var shader=Resources.Load<Shader>("Harbour");
         foreach(var s in level.objects){
@@ -132,9 +134,8 @@ public sealed class PortWorld : MonoBehaviour
                 mat.color=new Color(c[0],c[1],c[2],c[3]);
                 mat.mainTexture=Texture(previous,string.IsNullOrEmpty(d.a) && s.tex>=0?$"t{s.tex}.png":d.a);
                 mat.mainTextureScale=d.world?Vector2.one:new Vector2(s.uv[0],s.uv[1]);
-                mat.SetTexture("_Fine",Texture(previous,d.n,true));
-                mat.SetTexture("_Mask",Texture(previous,d.r,true));
-                mat.SetVector("_Detail",new Vector4(d.world?s.uv[0]:0,string.IsNullOrEmpty(d.n)?0:1,string.IsNullOrEmpty(d.r)?0:1,d.packed?1:0));
+                if(!Mobile){mat.SetTexture("_Fine",Texture(previous,d.n,true));mat.SetTexture("_Mask",Texture(previous,d.r,true));}
+                mat.SetVector("_Detail",new Vector4(d.world?s.uv[0]:0,Mobile||string.IsNullOrEmpty(d.n)?0:1,Mobile||string.IsNullOrEmpty(d.r)?0:1,d.packed?1:0));
                 mat.SetVector("_Finish",new Vector4(d.rough,d.metal,d.flora?1:0,d.decal?1:0));
             }
             materials.Add(mat);
@@ -146,7 +147,7 @@ public sealed class PortWorld : MonoBehaviour
                     person=new HarbourActor(transform,motions[type],position,s.enemy);
                     cast.Add(s.enemy,person);
                 }
-                Mesh low=ReadMesh(s.mesh),high=d.high?ReadMesh(s.mesh,true):low;
+                Mesh low=ReadMesh(s.mesh),high=d.high&&!Mobile?ReadMesh(s.mesh,true):low;
                 HarbourActor.Bind(s.mesh,low,high);
                 person.Add(low,high,mat);
                 continue;
@@ -154,7 +155,7 @@ public sealed class PortWorld : MonoBehaviour
             for(int k=0;k<s.instances.Length;k+=500){
                 var a=new Matrix4x4[Math.Min(500,s.instances.Length-k)];
                 for(int j=0;j<a.Length;j++) a[j]=s.instances[k+j].Matrix;
-                batches.Add(new Batch{enemy=s.enemy,motion=s.motion,mesh=ReadMesh(s.mesh),nearMesh=d.high?ReadMesh(s.mesh,true):null,mat=mat,matrices=a});
+                batches.Add(new Batch{enemy=s.enemy,motion=s.motion,mesh=ReadMesh(s.mesh),nearMesh=d.high&&!Mobile?ReadMesh(s.mesh,true):null,mat=mat,matrices=a});
             }
         }
         foreach(var b in level.boxes){

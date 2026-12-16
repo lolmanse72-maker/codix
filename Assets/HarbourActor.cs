@@ -9,7 +9,7 @@ public sealed class HarbourActor
         public readonly Vector3[] positions=new Vector3[4*32*21];
         public readonly Quaternion[] rotations=new Quaternion[4*32*21];
         public Motion(int kind){
-            using(var f=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,$"rig{kind}.bin")))){
+            using(var f=new BinaryReader(OtlivStreaming.Open($"rig{kind}.bin"))){
                 for(int i=0;i<positions.Length;i++){
                     positions[i]=new Vector3(f.ReadSingle(),f.ReadSingle(),f.ReadSingle());
                     rotations[i]=new Quaternion(f.ReadSingle(),f.ReadSingle(),f.ReadSingle(),f.ReadSingle());
@@ -22,7 +22,7 @@ public sealed class HarbourActor
         var bind=new Matrix4x4[21];
         for(int i=0;i<21;i++)bind[i]=Matrix4x4.identity;
         var weights=new BoneWeight[high.vertexCount];
-        using(var r=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,$"bones{id}.bin")))){
+        using(var r=new BinaryReader(OtlivStreaming.Open($"bones{id}.bin"))){
             for(int i=0;i<weights.Length;i++)
                 weights[i]=new BoneWeight{boneIndex0=r.ReadByte(),boneIndex1=r.ReadByte(),boneIndex2=r.ReadByte(),boneIndex3=r.ReadByte(),
                     weight0=r.ReadSingle(),weight1=r.ReadSingle(),weight2=r.ReadSingle(),weight3=r.ReadSingle()};
