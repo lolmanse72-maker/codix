@@ -34,6 +34,7 @@ public sealed partial class Otliv : MonoBehaviour
         run.step==0?Level.goal:run.step==1?Chapter.task:Chapter.after;
 
     void Start(){
+        if(DesktopGraphics.Restore()){enabled=false;return;}
         story=JsonUtility.FromJson<Story>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath,"story.json")));
         body=new GameObject("Никита").AddComponent<CharacterController>();
         body.height=1.78f; body.radius=.32f; body.center=Vector3.up*.89f; body.stepOffset=.36f;
@@ -130,6 +131,7 @@ public sealed partial class Otliv : MonoBehaviour
     void Update(){
         float dt=Mathf.Min(Time.deltaTime,.1f);
         bool escape=Input.GetKeyDown(KeyCode.Escape);
+        if(settingsOpen){if(escape)settingsOpen=false;return;}
         if(screen==ScreenId.Prologue){
             var s=story.shots[shot];
             shotTime+=dt;

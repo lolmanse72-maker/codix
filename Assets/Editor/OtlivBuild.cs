@@ -7,8 +7,22 @@ using UnityEditor.SceneManagement;
 
 public static class OtlivBuild
 {
+    [MenuItem("Otliv/Validate desktop graphics")]
+    public static void ValidateDesktop(){
+        foreach(var target in new[]{BuildTarget.StandaloneWindows64,BuildTarget.StandaloneLinux64}){
+            bool win=target==BuildTarget.StandaloneWindows64;
+            var apis=PlayerSettings.GetGraphicsAPIs(target);
+            if(PlayerSettings.GetUseDefaultGraphicsAPIs(target) || apis.Length!=2 ||
+               DesktopGraphics.Match(apis[0],win)!=1 || DesktopGraphics.Match(apis[1],win)!=2 ||
+               DesktopGraphics.Flag(1,win)!="-force-vulkan" ||
+               DesktopGraphics.Flag(2,win)!=(win?"-force-d3d11":"-force-glcore"))
+                throw new Exception("Invalid desktop graphics configuration for "+target);
+            Debug.Log(target+" graphics validated: "+apis[0]+" / "+apis[1]);
+        }
+    }
     [MenuItem("Otliv/Validate project")]
     public static void Validate(){
+        ValidateDesktop();
         if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         EditorSceneManager.OpenScene("Assets/Otliv.unity");
         if(!UnityEngine.Object.FindFirstObjectByType<Otliv>()) throw new Exception("Missing scene entry point");

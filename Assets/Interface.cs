@@ -10,6 +10,47 @@ public sealed partial class Otliv
     Font regular,bold,title;
     GUIStyle label;
     float width;
+    bool settingsOpen,apiTab;
+    int apiChoice;
+    void OpenSettings(){
+        settingsOpen=true;
+        apiTab=DesktopGraphics.Available;
+        apiChoice=DesktopGraphics.Saved;
+    }
+    void Settings(){
+        Fill(new Rect(0,0,width,720),new Color(0,.03f,.04f,.67f));
+        GUI.BeginGroup(new Rect((width-920)/2,60,920,600));
+        Fill(new Rect(0,0,920,600),Ink);
+        Fill(new Rect(0,0,920,4),Aqua);
+        Text(40,24,800,60,"НАСТРОЙКИ",42);
+        if(Button(40,103,260,"КАЧЕСТВО",!apiTab))apiTab=false;
+        if(DesktopGraphics.Available && Button(308,103,290,"ГРАФИЧЕСКИЙ API",apiTab))apiTab=true;
+        if(apiTab){
+            Text(40,170,840,36,"СЕЙЧАС    /    "+SystemInfo.graphicsDeviceType+"      ·      "+SystemInfo.graphicsDeviceName,16,true);
+            for(int i=0;i<3;i++)
+                if(Button(40+i*282,224,274,DesktopGraphics.Name(i),apiChoice==i,56))apiChoice=i;
+            string hint=apiChoice==0?"Unity попробует Vulkan, затем "+DesktopGraphics.Alternative+".":
+                apiChoice==1?"Vulkan требует совместимого драйвера видеокарты.":"Запасной режим для систем с проблемами Vulkan.";
+            Text(40,300,840,50,hint);
+            bool restart=apiChoice!=0 && apiChoice!=DesktopGraphics.Current;
+            Text(40,360,840,68,Application.isEditor?"В редакторе доступен просмотр. Сменить API можно в сборке для ПК.":
+                restart?(screen==ScreenId.Pause?"Игра сохранится и перезапустится в главном меню.":"Игра перезапустится с выбранным API."):"Выбор будет сохранён для следующих запусков.",17);
+            Text(40,435,830,48,DesktopGraphics.Notice,16,true);
+            if(!Application.isEditor && Button(434,508,444,restart?"ПРИМЕНИТЬ И ПЕРЕЗАПУСТИТЬ":"СОХРАНИТЬ ВЫБОР",true)){
+                System.Action save=null;
+                if(screen==ScreenId.Pause)save=Save;
+                DesktopGraphics.Apply(apiChoice,save);
+            }
+        }else{
+            Text(40,176,840,38,"ДЕТАЛИЗАЦИЯ ОКРУЖЕНИЯ И ТЕНЕЙ",16,true);
+            for(int i=0;i<3;i++)
+                if(Button(40+i*282,224,274,HarbourLight.Names[i],i==HarbourLight.tier,56))
+                    HarbourLight.Apply(i);
+            Text(40,306,840,60,"Изменения качества применяются сразу.");
+        }
+        if(Button(40,508,260,"НАЗАД    /    ESC"))settingsOpen=false;
+        GUI.EndGroup();
+    }
     void Fill(Rect r,Color color){
         GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
     }
@@ -37,7 +78,9 @@ public sealed partial class Otliv
         width=Screen.width/scale;
         var previous=GUI.matrix;
         GUI.matrix=Matrix4x4.TRS(new Vector3(0,(Screen.height-720*scale)/2,0),Quaternion.identity,Vector3.one*scale);
+        if(settingsOpen){Settings();GUI.matrix=previous;return;}
         if(screen==ScreenId.Title){
+            if(Button(width-284,36,240,"НАСТРОЙКИ"))OpenSettings();
             Fill(new Rect(0,0,545,720),Ink);
             Text(54,44,450,30,"АРХИВ ЭВАКУАЦИИ     /     СЕВЕРНЫЙ ПОРТ",15,true);
             Text(50,95,470,125,"ОТЛИВ",100);
@@ -141,7 +184,7 @@ public sealed partial class Otliv
             scroll=GUI.BeginScrollView(new Rect(42,185,845,330),scroll,new Rect(0,0,805,height));
             Text(0,0,800,height,run.journal);GUI.EndScrollView();break;
         case ScreenId.Pause:
-            if(Button(42,470,440,"ГРАФИКА    /    "+HarbourLight.Names[HarbourLight.tier]))HarbourLight.Apply((HarbourLight.tier+1)%3);
+            if(Button(42,470,440,"НАСТРОЙКИ"))OpenSettings();
             Text(42,68,840,65,"ПАУЗА",46);
             Text(42,145,840,170,"WASD    Движение      Shift    Бег      Ctrl    Присесть      Пробел    Прыжок\nE    Взаимодействие      H    Аптечка      1 / 2    Смена слота\nЛКМ    Действие      ПКМ    Прицел      R    Перезарядка\nJ    Журнал      Tab    Карта      Esc    Назад",20);
             if(Button(42,340,440,"СОХРАНИТЬ И ВЫЙТИ В МЕНЮ")){Save();Title();}
